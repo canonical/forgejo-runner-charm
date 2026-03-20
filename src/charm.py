@@ -21,6 +21,7 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
         super().__init__(framework)
         framework.observe(self.on.install, self._on_install)
         framework.observe(self.on.start, self._on_start)
+        framework.observe(self.on.config_changed, self._on_config_changed)
         framework.observe(self.on.update_status, self._on_update_status)
         framework.observe(self.on['register-runner'].action, self._on_register_runner)
 
@@ -36,6 +37,16 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
         version = forgejo_runner.get_version()
         if version is not None:
             self.unit.set_workload_version(version)
+
+    def _on_config_changed(self, event: ops.ConfigChangedEvent):
+        """Handle config-changed event."""
+        tls_ca = self.config.get("tls-ca") or None
+        try:
+            forgejo_runner.update_tls_ca(tls_ca)
+        except (ValueError, Exception) as e:
+            logger.error("Failed to update TLS CA: %s", e)
+            self.unit.status = ops.BlockedStatus(f"invalid tls-ca config: {e}")
+            return
 
     def _on_register_runner(self, event: ops.ActionEvent):
         """Handle register-runner event."""

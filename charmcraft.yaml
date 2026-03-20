@@ -26,6 +26,14 @@ charm-libs:
   - lib: operator_libs_linux.snap
     version: "2"
 
+config:
+  options:
+    tls-ca:
+      description: |
+        CA certificates to be added/trusted to the local certificate store.
+        The value must be base64-encoded PEM certificate(s).
+      type: string
+
 actions:
   register-runner:
     description: Register the runner to a Forgejo server

@@ -6,8 +6,10 @@
 The intention is that this module could be used outside the context of a charm.
 """
 
+import base64
 import logging
 import subprocess
+from pathlib import Path
 
 from charms.operator_libs_linux.v2 import snap
 from charms.operator_libs_linux.v1.systemd import service_running
@@ -73,3 +75,30 @@ def get_host() -> str:
     """Get the configured host for the runner."""
     runner = _get_runner_snap()
     return runner.get("host")
+
+
+CA_CERT_PATH = Path("/usr/local/share/ca-certificates/trusted_ca.crt")
+
+
+def update_tls_ca(tls_ca_b64: str | None) -> None:
+    """Install or remove a trusted CA certificate from the system store.
+
+    Args:
+        tls_ca_b64: Base64-encoded PEM certificate(s), or None/empty to remove.
+    """
+    if tls_ca_b64:
+        try:
+            cert_data = base64.b64decode(tls_ca_b64)
+        except Exception as e:
+            raise ValueError(f"tls-ca is not valid base64: {e}") from e
+        CA_CERT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        CA_CERT_PATH.write_bytes(cert_data)
+        logger.info("Wrote CA certificate to %s", CA_CERT_PATH)
+    else:
+        if CA_CERT_PATH.exists():
+            CA_CERT_PATH.unlink()
+            logger.info("Removed CA certificate %s", CA_CERT_PATH)
+        else:
+            return  # Nothing to do; skip update-ca-certificates.
+
+    subprocess.run(["update-ca-certificates"], check=True)
