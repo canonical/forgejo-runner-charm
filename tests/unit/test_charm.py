@@ -23,7 +23,9 @@ def test_start(monkeypatch: pytest.MonkeyPatch):
     state_out = ctx.run(ctx.on.start(), testing.State())
     # Assert:
     assert state_out.workload_version is not None
-    assert state_out.unit_status == testing.ActiveStatus()
+    assert state_out.unit_status == testing.BlockedStatus(
+        "forgejo-runner service not running; run 'register-runner' action to register the runner"
+    )
 
 
 def test_config_changed_proxy(monkeypatch: pytest.MonkeyPatch):
