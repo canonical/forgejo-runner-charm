@@ -48,6 +48,16 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
             self.unit.status = ops.BlockedStatus(f"invalid tls-ca config: {e}")
             return
 
+        proxy_http = self.config.get("proxy-http") or None
+        proxy_https = self.config.get("proxy-https") or None
+        proxy_no_proxy = self.config.get("proxy-no-proxy") or None
+        try:
+            forgejo_runner.update_proxy(proxy_http, proxy_https, proxy_no_proxy)
+        except Exception as e:
+            logger.error("Failed to update proxy config: %s", e)
+            self.unit.status = ops.BlockedStatus(f"failed to set proxy config: {e}")
+            return
+
     def _on_register_runner(self, event: ops.ActionEvent):
         """Handle register-runner event."""
         self.unit.status = ops.MaintenanceStatus("Registering runner")
