@@ -13,6 +13,10 @@ import forgejo_runner
 
 logger = logging.getLogger(__name__)
 
+_NOT_RUNNING_MSG = (
+    "forgejo-runner service not running; run 'register-runner' action to register the runner"
+)
+
 
 class ForgejoRunnerCharmCharm(ops.CharmBase):
     """Charm the application."""
@@ -23,7 +27,7 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
         framework.observe(self.on.start, self._on_start)
         framework.observe(self.on.config_changed, self._on_config_changed)
         framework.observe(self.on.update_status, self._on_update_status)
-        framework.observe(self.on['register-runner'].action, self._on_register_runner)
+        framework.observe(self.on["register-runner"].action, self._on_register_runner)
 
     def _on_install(self, event: ops.InstallEvent):
         """Install the workload on the machine."""
@@ -33,14 +37,15 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
 
     def _on_start(self, event: ops.StartEvent):
         """Handle start event."""
-        self.unit.status = ops.BlockedStatus("forgejo-runner service not running; run 'register-runner' action to register the runner")
+        self.unit.status = ops.BlockedStatus(_NOT_RUNNING_MSG)
         version = forgejo_runner.get_version()
         if version is not None:
             self.unit.set_workload_version(version)
 
     def _on_config_changed(self, event: ops.ConfigChangedEvent):
         """Handle config-changed event."""
-        tls_ca = self.config.get("tls-ca") or None
+        tls_ca_raw = self.config.get("tls-ca")
+        tls_ca = str(tls_ca_raw) if tls_ca_raw else None
         try:
             forgejo_runner.update_tls_ca(tls_ca)
         except (ValueError, Exception) as e:
@@ -48,9 +53,13 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
             self.unit.status = ops.BlockedStatus(f"invalid tls-ca config: {e}")
             return
 
-        proxy_http = self.config.get("proxy-http") or None
-        proxy_https = self.config.get("proxy-https") or None
-        proxy_no_proxy = self.config.get("proxy-no-proxy") or None
+        def _str_config(key: str) -> str | None:
+            val = self.config.get(key)
+            return str(val) if val else None
+
+        proxy_http = _str_config("proxy-http")
+        proxy_https = _str_config("proxy-https")
+        proxy_no_proxy = _str_config("proxy-no-proxy")
         try:
             forgejo_runner.update_proxy(proxy_http, proxy_https, proxy_no_proxy)
         except Exception as e:
@@ -68,7 +77,7 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
                 event.set_results({"result": f"Runner registered successfully at {host}"})
                 self.unit.status = ops.ActiveStatus(f"runner registered at {host}")
             else:
-                err_msg = f"Failed to register runner. Check host or credentials"
+                err_msg = "Failed to register runner. Check host or credentials"
                 logger.error(err_msg)
                 event.fail(err_msg)
                 self.unit.status = ops.BlockedStatus(f"failed to register runner at {host}")
@@ -81,7 +90,7 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
     def _on_update_status(self, event: ops.UpdateStatusEvent):
         """Handle update-status event."""
         if not forgejo_runner.is_service_running():
-            self.unit.status = ops.BlockedStatus("forgejo-runner service not running; run 'register-runner' action to register the runner")
+            self.unit.status = ops.BlockedStatus(_NOT_RUNNING_MSG)
         else:
             host = forgejo_runner.get_host()
             self.unit.status = ops.ActiveStatus(f"runner registered at {host}")
