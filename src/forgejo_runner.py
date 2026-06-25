@@ -11,18 +11,19 @@ import logging
 import subprocess
 from pathlib import Path
 
-from charms.operator_libs_linux.v2 import snap
 from charms.operator_libs_linux.v1.systemd import service_running
-
+from charms.operator_libs_linux.v2 import snap
 
 logger = logging.getLogger(__name__)
 
 SYSTEMD_SERVICE = "snap.forgejo-runner.forgejo-runner.service"
+CA_CERT_PATH = Path("/usr/local/share/ca-certificates/trusted_ca.crt")
 
 
 def _get_runner_snap() -> snap.Snap:
     cache = snap.SnapCache()
     return cache["forgejo-runner"]
+
 
 def install() -> None:
     """Install the forgejo-runner snap and connect to docker intrefaces."""
@@ -30,6 +31,7 @@ def install() -> None:
     runner.ensure(snap.SnapState.Latest, channel="edge")
     runner.connect(plug="docker", service="docker", slot="docker-daemon")
     runner.connect(plug="docker-executables", service="docker", slot="docker-executables")
+
 
 def get_version() -> str | None:
     """Get the running version of the workload."""
@@ -59,6 +61,7 @@ def get_version() -> str | None:
         logger.error(f"Failed to get forgejo-runner version from binary: {e}")
     return None
 
+
 def register_runner(params) -> bool:
     """Register the runner to a forgejo instance."""
     host = params["host"]
@@ -67,9 +70,11 @@ def register_runner(params) -> bool:
     runner.set({"host": host, "secret": secret})
     return is_service_running()
 
+
 def is_service_running() -> bool:
     """Check if the forgejo-runner service has failed."""
     return service_running(SYSTEMD_SERVICE)
+
 
 def get_host() -> str:
     """Get the configured host for the runner."""
@@ -77,7 +82,24 @@ def get_host() -> str:
     return runner.get("host")
 
 
-CA_CERT_PATH = Path("/usr/local/share/ca-certificates/trusted_ca.crt")
+def update_proxy(
+    proxy_http: str | None, proxy_https: str | None, proxy_no_proxy: str | None
+) -> None:
+    """Configure proxy settings on the forgejo-runner snap.
+
+    Args:
+        proxy_http: HTTP proxy URL, or None/empty to clear.
+        proxy_https: HTTPS proxy URL, or None/empty to clear.
+        proxy_no_proxy: Comma-separated no-proxy list, or None/empty to clear.
+    """
+    runner = _get_runner_snap()
+    runner.set(
+        {
+            "proxy.http": proxy_http or "",
+            "proxy.https": proxy_https or "",
+            "proxy.no-proxy": proxy_no_proxy or "",
+        }
+    )
 
 
 def update_tls_ca(tls_ca_b64: str | None) -> None:
