@@ -16,13 +16,13 @@ from charms.operator_libs_linux.v2 import snap
 
 logger = logging.getLogger(__name__)
 
-SYSTEMD_SERVICE = "snap.forgejo-runner.forgejo-runner.service"
+SYSTEMD_SERVICE = "snap.forgejo-runner-vm.forgejo-runner.service"
 CA_CERT_PATH = Path("/usr/local/share/ca-certificates/trusted_ca.crt")
 
 
 def _get_runner_snap() -> snap.Snap:
     cache = snap.SnapCache()
-    return cache["forgejo-runner"]
+    return cache["forgejo-runner-vm"]
 
 
 def install() -> None:
@@ -49,7 +49,7 @@ def get_version() -> str | None:
     # populated, depending on snapd response).
     try:
         result = subprocess.run(
-            ["/snap/forgejo-runner/current/bin/forgejo-runner", "--version"],
+            ["/snap/forgejo-runner-vm/current/bin/forgejo-runner", "--version"],
             check=True,
             capture_output=True,
             text=True,
