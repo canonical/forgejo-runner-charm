@@ -24,6 +24,7 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
     def __init__(self, framework: ops.Framework):
         super().__init__(framework)
         framework.observe(self.on.install, self._on_install)
+        framework.observe(self.on.upgrade_charm, self._on_upgrade_charm)
         framework.observe(self.on.start, self._on_start)
         framework.observe(self.on.config_changed, self._on_config_changed)
         framework.observe(self.on.update_status, self._on_update_status)
@@ -32,6 +33,12 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
     def _on_install(self, event: ops.InstallEvent):
         """Install the workload on the machine."""
         self.unit.status = ops.MaintenanceStatus("Installing forgejo-runner snap")
+        forgejo_runner.install()
+        self.unit.status = ops.ActiveStatus()
+
+    def _on_upgrade_charm(self, event: ops.UpgradeCharmEvent):
+        """Upgrade the workload snap when the charm is refreshed."""
+        self.unit.status = ops.MaintenanceStatus("Upgrading forgejo-runner snap")
         forgejo_runner.install()
         self.unit.status = ops.ActiveStatus()
 
@@ -62,6 +69,11 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
         proxy_no_proxy = _str_config("proxy-no-proxy")
         try:
             forgejo_runner.update_proxy(proxy_http, proxy_https, proxy_no_proxy)
+        except forgejo_runner.snap.SnapNotFoundError:
+            # Snap not installed yet (e.g. config-changed fires before install completes).
+            # Not an error - upgrade-charm / install will handle it.
+            logger.warning("forgejo-runner snap not installed yet; skipping proxy config")
+            return
         except Exception as e:
             logger.error("Failed to update proxy config: %s", e)
             self.unit.status = ops.BlockedStatus(f"failed to set proxy config: {e}")

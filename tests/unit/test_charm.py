@@ -66,6 +66,36 @@ def test_config_changed_proxy_empty(monkeypatch: pytest.MonkeyPatch):
     assert update_proxy_calls == [(None, None, None)]
 
 
+def test_upgrade_charm_installs_snap(monkeypatch: pytest.MonkeyPatch):
+    """Test that upgrade-charm calls install() to refresh the snap."""
+    install_calls = []
+    monkeypatch.setattr("charm.forgejo_runner.install", lambda: install_calls.append(True))
+
+    ctx = testing.Context(ForgejoRunnerCharmCharm)
+    ctx.run(ctx.on.upgrade_charm(), testing.State())
+
+    assert install_calls == [True]
+
+
+def test_config_changed_snap_not_found_is_not_blocked(monkeypatch: pytest.MonkeyPatch):
+    """Test that a missing snap during config-changed does not set BlockedStatus."""
+    from charms.operator_libs_linux.v2 import snap as snap_lib
+
+    monkeypatch.setattr("charm.forgejo_runner.update_tls_ca", lambda ca: None)
+    monkeypatch.setattr(
+        "charm.forgejo_runner.update_proxy",
+        lambda http, https, no_proxy: (_ for _ in ()).throw(
+            snap_lib.SnapNotFoundError("Snap 'forgejo-runner' not found!")
+        ),
+    )
+
+    ctx = testing.Context(ForgejoRunnerCharmCharm)
+    state_out = ctx.run(ctx.on.config_changed(), testing.State())
+
+    # Should NOT be blocked - snap will be installed by install/upgrade-charm.
+    assert not isinstance(state_out.unit_status, testing.BlockedStatus)
+
+
 def test_config_changed_proxy_failure_sets_blocked(monkeypatch: pytest.MonkeyPatch):
     """Test that a failure in update_proxy sets BlockedStatus."""
     monkeypatch.setattr("charm.forgejo_runner.update_tls_ca", lambda ca: None)
