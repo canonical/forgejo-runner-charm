@@ -28,40 +28,61 @@ def test_start(monkeypatch: pytest.MonkeyPatch):
     )
 
 
-def test_config_changed_proxy(monkeypatch: pytest.MonkeyPatch):
-    """Test that proxy config options are passed to update_proxy."""
-    update_proxy_calls = []
-    monkeypatch.setattr(
-        "charm.forgejo_runner.update_proxy",
-        lambda http, https, no_proxy: update_proxy_calls.append((http, https, no_proxy)),
-    )
-
-    ctx = testing.Context(ForgejoRunnerCharmCharm)
-    state = testing.State(
-        config={
-            "proxy-http": "http://proxy.example.com:3128",
-            "proxy-https": "http://proxy.example.com:3128",
-            "proxy-no-proxy": "localhost,127.0.0.1",
-        }
-    )
-    ctx.run(ctx.on.config_changed(), state)
-
-    assert update_proxy_calls == [
-        ("http://proxy.example.com:3128", "http://proxy.example.com:3128", "localhost,127.0.0.1")
-    ]
-
-
-def test_config_changed_proxy_empty(monkeypatch: pytest.MonkeyPatch):
-    """Test that empty proxy config passes None values to update_proxy."""
+def test_config_changed_proxy_enabled_with_env_vars(monkeypatch: pytest.MonkeyPatch):
+    """Test that proxy settings are applied when web-proxy-enable=true and env vars are set."""
     monkeypatch.setattr("charm.forgejo_runner.update_tls_ca", lambda ca: None)
     update_proxy_calls = []
     monkeypatch.setattr(
         "charm.forgejo_runner.update_proxy",
         lambda http, https, no_proxy: update_proxy_calls.append((http, https, no_proxy)),
     )
+    monkeypatch.setenv("JUJU_CHARM_HTTP_PROXY", "http://model-proxy.example.com:3128")
+    monkeypatch.setenv("JUJU_CHARM_HTTPS_PROXY", "http://model-proxy.example.com:3128")
+    monkeypatch.setenv("JUJU_CHARM_NO_PROXY", "localhost")
 
     ctx = testing.Context(ForgejoRunnerCharmCharm)
-    ctx.run(ctx.on.config_changed(), testing.State())
+    state = testing.State(config={"web-proxy-enable": True})
+    ctx.run(ctx.on.config_changed(), state)
+
+    assert update_proxy_calls == [
+        ("http://model-proxy.example.com:3128", "http://model-proxy.example.com:3128", "localhost")
+    ]
+
+
+def test_config_changed_proxy_disabled_ignores_env_vars(monkeypatch: pytest.MonkeyPatch):
+    """Test proxy settings are cleared when web-proxy-enable=false, even if env vars are set."""
+    monkeypatch.setattr("charm.forgejo_runner.update_tls_ca", lambda ca: None)
+    update_proxy_calls = []
+    monkeypatch.setattr(
+        "charm.forgejo_runner.update_proxy",
+        lambda http, https, no_proxy: update_proxy_calls.append((http, https, no_proxy)),
+    )
+    monkeypatch.setenv("JUJU_CHARM_HTTP_PROXY", "http://model-proxy.example.com:3128")
+    monkeypatch.setenv("JUJU_CHARM_HTTPS_PROXY", "http://model-proxy.example.com:3128")
+    monkeypatch.setenv("JUJU_CHARM_NO_PROXY", "localhost")
+
+    ctx = testing.Context(ForgejoRunnerCharmCharm)
+    state = testing.State(config={"web-proxy-enable": False})
+    ctx.run(ctx.on.config_changed(), state)
+
+    assert update_proxy_calls == [(None, None, None)]
+
+
+def test_config_changed_proxy_enabled_no_env_vars(monkeypatch: pytest.MonkeyPatch):
+    """Test that proxy settings are empty when web-proxy-enable=true but env vars are unset."""
+    monkeypatch.setattr("charm.forgejo_runner.update_tls_ca", lambda ca: None)
+    update_proxy_calls = []
+    monkeypatch.setattr(
+        "charm.forgejo_runner.update_proxy",
+        lambda http, https, no_proxy: update_proxy_calls.append((http, https, no_proxy)),
+    )
+    monkeypatch.delenv("JUJU_CHARM_HTTP_PROXY", raising=False)
+    monkeypatch.delenv("JUJU_CHARM_HTTPS_PROXY", raising=False)
+    monkeypatch.delenv("JUJU_CHARM_NO_PROXY", raising=False)
+
+    ctx = testing.Context(ForgejoRunnerCharmCharm)
+    state = testing.State(config={"web-proxy-enable": True})
+    ctx.run(ctx.on.config_changed(), state)
 
     assert update_proxy_calls == [(None, None, None)]
 

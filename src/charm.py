@@ -5,6 +5,7 @@
 """Charm the application."""
 
 import logging
+import os
 
 import ops
 
@@ -60,13 +61,13 @@ class ForgejoRunnerCharmCharm(ops.CharmBase):
             self.unit.status = ops.BlockedStatus(f"invalid tls-ca config: {e}")
             return
 
-        def _str_config(key: str) -> str | None:
-            val = self.config.get(key)
-            return str(val) if val else None
-
-        proxy_http = _str_config("proxy-http")
-        proxy_https = _str_config("proxy-https")
-        proxy_no_proxy = _str_config("proxy-no-proxy")
+        proxy_enabled = bool(self.config.get("web-proxy-enable"))
+        if proxy_enabled:
+            proxy_http = os.environ.get("JUJU_CHARM_HTTP_PROXY") or None
+            proxy_https = os.environ.get("JUJU_CHARM_HTTPS_PROXY") or None
+            proxy_no_proxy = os.environ.get("JUJU_CHARM_NO_PROXY") or None
+        else:
+            proxy_http = proxy_https = proxy_no_proxy = None
         try:
             forgejo_runner.update_proxy(proxy_http, proxy_https, proxy_no_proxy)
         except forgejo_runner.snap.SnapNotFoundError:

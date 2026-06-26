@@ -32,21 +32,15 @@ config:
         CA certificates to be added/trusted to the local certificate store.
         The value must be base64-encoded PEM certificate(s).
       type: string
-    proxy-http:
+    web-proxy-enable:
+      type: boolean
       description: |
-        HTTP proxy URL for the runner and its job containers
-        (e.g. http://proxy.example.com:3128).
-      type: string
-    proxy-https:
-      description: |
-        HTTPS proxy URL for the runner and its job containers
-        (e.g. http://proxy.example.com:3128).
-      type: string
-    proxy-no-proxy:
-      description: |
-        Comma-separated list of hosts that should bypass the proxy
-        (e.g. localhost,127.0.0.1,.internal.example.com).
-      type: string
+        Whether the services managed by this charm should be
+        proxied using juju's model-config web proxy settings:
+        * juju-http-proxy
+        * juju-https-proxy
+        * juju-no-proxy
+      default: false
 
 actions:
   register-runner:
