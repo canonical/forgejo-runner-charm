@@ -58,6 +58,29 @@ on the Forgejo server, as an example below:
 `forgejo forgejo-cli actions register --secret $SECRET`
 `forgejo forgejo-cli actions register --secret $SECRET --labels "docker"`
 
+## Proxy configuration
+
+The charm supports routing traffic through a web proxy by enabling the `web-proxy-enable` config option.
+When enabled, the charm reads the model-level proxy settings and applies them to both the `forgejo-runner`
+snap and the Docker daemon.
+
+```bash
+juju model-config juju-http-proxy=http://proxy.example.com:3128
+juju model-config juju-https-proxy=http://proxy.example.com:3128
+juju model-config juju-no-proxy=localhost,10.0.0.0/8
+juju config forgejo-runner web-proxy-enable=true
+```
+
+Internally, the charm:
+
+- Sets `proxy.http`, `proxy.https`, and `proxy.no-proxy` on the `forgejo-runner` snap.
+- Writes a systemd drop-in so the Docker daemon inherits the proxy environment variables.
+- Restarts the Docker daemon to apply the changes.
+
+**Note**: Restarting the Docker daemon will kill all the running actions. This can be solved by
+sending SIGTERM to forgejo-runner so it stops accepting new actions and waits until the current
+ones finish.
+
 ## What the charm does
 
 On `install`:

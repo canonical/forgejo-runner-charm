@@ -33,6 +33,15 @@ config:
         CA certificates to be added/trusted to the local certificate store.
         The value must be base64-encoded PEM certificate(s).
       type: string
+    web-proxy-enable:
+      type: boolean
+      description: |
+        Whether the services managed by this charm should be
+        proxied using juju's model-config web proxy settings:
+        * juju-http-proxy
+        * juju-https-proxy
+        * juju-no-proxy
+      default: false
 
 actions:
   register-runner:
